@@ -321,16 +321,16 @@ fn voice_input_compatibility() -> (bool, String, Option<String>) {
         .and_then(|part| part.parse::<u32>().ok())
         .unwrap_or(0);
     let apple_silicon = std::env::consts::ARCH == "aarch64";
-    let supported = apple_silicon && major >= 12;
+    // Intel port: whisper runs on the CPU path on both architectures; macOS 12+
+    // is the only requirement.
+    let supported = major >= 12;
     let architecture = if apple_silicon {
         "Apple Silicon"
     } else {
         "Intel"
     };
     let summary = format!("macOS {version} · {architecture}");
-    let reason = if !apple_silicon {
-        Some("Voice Input currently requires an Apple Silicon Mac (M1 or newer).".to_owned())
-    } else if major < 12 {
+    let reason = if major < 12 {
         Some("Voice Input requires macOS 12 or newer.".to_owned())
     } else {
         None

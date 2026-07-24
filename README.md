@@ -1,114 +1,96 @@
-# OpenWorker
+# OpenWorker for Intel Macs (unofficial port)
 
-**[openworker.com](https://openworker.com)** · [Download](#download) · [Issues](https://github.com/andrewyng/openworker/issues)
+Andrew Ng's OpenWorker officially ships for Apple Silicon Macs. This is an **unofficial community port** to Intel (x86_64) Macs. The full app runs, voice input and all.
 
-> **Beta** - OpenWorker is in open beta: fully usable, updates itself, and we're actively polishing rough edges. [Issues](https://github.com/andrewyng/openworker/issues) welcome.
+> ⚠️ **Not built, reviewed, endorsed, or supported by the OpenWorker team.** Report issues with this build here, not to the official project.
 
-**AI that gets your everyday tasks done.** OpenWorker is an open-source AI coworker that lives on your desktop and delivers **finished work**, not just chat: a polished document, a Slack reply with the numbers, an updated calendar, a triaged inbox.
+Ported by **Zakariya Syed**:
+[YouTube](https://youtube.com/@noblehacksacademy) ·
+[LinkedIn](https://www.linkedin.com/in/zakariya-syed/) ·
+[X](https://x.com/ZakariyaHacks) ·
+[GitHub](https://github.com/noblehacks)
 
-It runs on your machine and doesn't lock you into any model: bring your own API key for OpenAI, Anthropic, Google, or an open-weight provider, or run fully local with Ollama. Your data leaves your machine only through the model and integrations *you* choose.
+MIT licensed (see LICENSE, unchanged from the original). Not affiliated with the OpenWorker project.
 
-[![How OpenWorker works](docs/assets/how-it-works.png)](https://openworker.com)
+## Download and install
 
-## Download
+1. Grab `OpenWorker_0.1.6_x86_64.dmg` from [Releases](../../releases)
+2. Drag OpenWorker into Applications
+3. On first launch, right click the app, then choose Open (it is unsigned, simply because there is no $99 Apple certificate)
 
-[**⬇ macOS (Apple Silicon)**](https://download.openworker.com/mac)
-<sub>macOS 12+ · signed & notarized · auto-updates</sub>
+**Needs:** an Intel Mac running macOS 12 or newer (this build was tested on macOS 13.7), plus an API key (Claude, OpenAI, Gemini) or local [Ollama](https://ollama.com) models (free, no key).
 
-[**⬇ Windows 10/11 (x64)**](https://download.openworker.com/windows)
-<sub>builds are not yet code-signed, so SmartScreen will warn; signing is in progress</sub>
+**Verify your download:** the SHA-256 fingerprint of the DMG is published in the release. Check yours with `shasum -a 256 OpenWorker_0.1.6_x86_64.dmg` and compare.
 
-Open the app, add a model key (or point it at Ollama), and ask for something real.
+## What was changed
 
-## How it works
+Exactly two edits vs upstream commit `4766e59` from July 23, 2026:
 
-1. Tell OpenWorker the outcome you want - "prepare a customer brief," "untangle my calendar," "draft a report," "check where the release stands across Jira and GitHub."
-2. It breaks the task into steps and works across your desktop, files, and connected apps.
-3. Before anything consequential - sending a message, changing a calendar, running a command - it checks in and you approve or redirect.
-4. You get the finished deliverable, not a to-do list.
+1. `surfaces/gui/src-tauri/src/lib.rs`: enable Voice Input on Intel Macs (the speech engine already supports CPU)
+2. `surfaces/gui/src-tauri/tauri.conf.json`: auto update turned off (official updates target Apple Silicon and would not apply to this build)
 
-Under the hood:
+Voice input works, tested on a real Intel Mac. Transcription takes a few seconds on older machines.
 
-```text
-┌────────────────────────────────────────────────┐
-│              OpenWorker desktop app            │  native shell + GUI
-├────────────────────────────────────────────────┤
-│           local agent server (Python)          │  engine · tools · connectors - built on aisuite
-├───────────────┬────────────────┬───────────────┤
-│  your files   │   your tools   │  your model   │  everything runs with your keys,
-│  & terminal   │ 25+ connectors │  any provider │  on your machine
-└───────────────┴────────────────┴───────────────┘
+<details>
+<summary>Full diff</summary>
+
+```diff
+diff --git a/surfaces/gui/src-tauri/src/lib.rs b/surfaces/gui/src-tauri/src/lib.rs
+--- a/surfaces/gui/src-tauri/src/lib.rs
++++ b/surfaces/gui/src-tauri/src/lib.rs
+@@ -321,16 +321,16 @@ fn voice_input_compatibility() -> (bool, String, Option<String>) {
+         .and_then(|part| part.parse::<u32>().ok())
+         .unwrap_or(0);
+     let apple_silicon = std::env::consts::ARCH == "aarch64";
+-    let supported = apple_silicon && major >= 12;
++    // Intel port: whisper runs on the CPU path on both architectures; macOS 12+
++    // is the only requirement.
++    let supported = major >= 12;
+     let architecture = if apple_silicon {
+         "Apple Silicon"
+     } else {
+         "Intel"
+     };
+     let summary = format!("macOS {version} · {architecture}");
+-    let reason = if !apple_silicon {
+-        Some("Voice Input currently requires an Apple Silicon Mac (M1 or newer).".to_owned())
+-    } else if major < 12 {
++    let reason = if major < 12 {
+         Some("Voice Input requires macOS 12 or newer.".to_owned())
+     } else {
+         None
+diff --git a/surfaces/gui/src-tauri/tauri.conf.json b/surfaces/gui/src-tauri/tauri.conf.json
+--- a/surfaces/gui/src-tauri/tauri.conf.json
++++ b/surfaces/gui/src-tauri/tauri.conf.json
+@@ -45,10 +45,7 @@
+   },
+   "plugins": {
+     "updater": {
+-      "endpoints": [
+-        "https://download.openworker.com/latest.json",
+-        "https://github.com/andrewyng/openworker/releases/latest/download/latest.json"
+-      ],
++      "endpoints": [],
+       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVCNzEzRjY5OTkzNUNBNjkKUldScHlqV1phVDl4VzBvTnFLLytzaDkzNVd3WWNuUm8yNE95WTBFNnBtcGF1RENxeTRuNVhQeloK",
+       "windows": {
+         "installMode": "passive"
 ```
 
-## What it can do
+</details>
 
-- **Produce real deliverables** - documents, spreadsheets, reports, and web pages land as files you can open and share.
-- **Work from Slack** - mention `@OpenWorker` in a channel; a session opens on your desktop, the work happens with your tools, and the answer comes back as a thread reply.
-- **Use your everyday tools** - 25+ integrations including GitHub, Slack, Jira, Notion, Linear, HubSpot, Outlook, monday.com, Gmail, and Google Calendar, plus your **terminal and local files**. Any tool reachable over [MCP](https://modelcontextprotocol.io/) plugs in too, with per-tool control.
-- **Run on a schedule** - automations for recurring work: a morning brief, a weekly report, a standing watch over a channel. Runs land in the app with full transcripts.
-- **Ask before acting** - writes, sends, and shell commands are approval-gated. Unattended runs park their asks in an inbox instead of acting on their own.
+## Build it yourself
 
-## Bring your own model
+Don't trust random binaries? Build your own identical DMG on any Intel Mac in about 35 minutes. Install Rust (rustup), Node 18 or newer, and [uv](https://docs.astral.sh/uv/) first, then from the repo root:
 
-Model access is yours: pick a provider, paste your key, switch anytime. Supported out of the box:
-
-**OpenAI · Anthropic · Google Gemini · Inkling (Thinking Machines) · GLM (Z.ai) · DeepSeek · Kimi (Moonshot) · Qwen · MiniMax · Mistral · Grok (xAI)** - plus open-weight models via **Together** and **Fireworks**, and fully local models via **Ollama**.
-
-A curated model list marks what we've verified for tool-calling work. Adding any model string works at your own risk.
-
-## Privacy
-
-OpenWorker is local-first. Everything lives on your machine: the agent loop, your conversations, connector tokens, and model keys - all in the app's local secret store. The only cloud piece is a small service that brokers OAuth handshakes for connectors. You can always use the App without signing-in - use the connectors via manually-created credentials/API-keys.
-
-## Run from source
-
-Prerequisites: Python 3.10+, Node 20+, and (for the desktop shell) the Rust toolchain via [rustup](https://rustup.rs/).
-
-```shell
-git clone https://github.com/andrewyng/openworker
-cd openworker
-
-# 1. One-time bootstrap - creates the Python venv at .venv
-#    (on Windows, run from Git Bash or WSL)
-bash packaging/setup_dev_env.sh
-
-# 2. Start the local agent server
-.venv/bin/openworker-server --cwd ~/some/project --port 8765
-#    (Windows: .venv\Scripts\openworker-server.exe)
-
-# 3. In a second terminal, start the UI
-cd surfaces/gui
-npm install
-npm run dev        # browser UI on the Vite dev port
+```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -e '.[dev]' pyinstaller typer tzdata
+cd surfaces/gui && npm ci && cd ../..
+bash packaging/build_dmg.sh
 ```
 
-To run the full desktop app instead of the browser UI, replace step 3 with `npm run tauri dev` (from `surfaces/gui/`) - the Tauri shell launches the window and supervises the server itself.
-
-Tests: `.venv/bin/pytest` (server), `npm test` and `npm run e2e` in `surfaces/gui` (GUI unit + hermetic end-to-end). Desktop bundles are built with `packaging/build_dmg.sh` / `packaging/build_windows.ps1`.
-
-## Repository layout
-
-| Directory | What's in it |
-|---|---|
-| `coworker/` | Python backend - agent engine, model providers, connectors, MCP client, memory, automations |
-| `surfaces/gui/` | Desktop app - React UI + Tauri shell that supervises the server |
-| `stt/` | Speech-to-text sidecar (Rust) for voice input |
-| `packaging/` | Installer builds (macOS DMG, Windows), auto-update manifest, dev bootstrap |
-| `docs/` | Design specs and decision logs |
-| `tests/` | Backend test suite |
-
-## Built on aisuite
-
-OpenWorker's engine is built on [**aisuite**](https://github.com/andrewyng/aisuite), a lightweight Python library providing a unified chat-completions API across LLM providers and an agents layer with tools, toolkits, and MCP support. If you want to build your own agent harness rather than use ours, start there; this repo is a working reference for what aisuite can carry.
-
-OpenWorker was originally developed inside the aisuite repository before moving to its own home here; thanks to the aisuite contributors whose work it builds on.
-
-## Contributing
-
-Contributions and bug reports are welcome - open an [issue](https://github.com/andrewyng/openworker/issues) or a pull request. The app updates itself, so fixes reach installs quickly.
-For any PR, please attach screenshots of what was broken and how it is fixed now. We will shortly add features that you can contribute to.
-Please note that we are actively developing based off a internal list and goal, so we may not approve PRs that add features that are already under-development or deviates from our vision.
+The DMG appears in `surfaces/gui/src-tauri/target/release/bundle/dmg/`.
 
 ## License
 
-MIT - see [LICENSE](LICENSE).
+MIT, copyright (c) 2024 Andrew Ng, unchanged (see [LICENSE](LICENSE)). Port details in [MODIFICATIONS.md](MODIFICATIONS.md). The original project lives at [github.com/andrewyng/openworker](https://github.com/andrewyng/openworker).
